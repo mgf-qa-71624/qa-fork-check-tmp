@@ -1,0 +1,15 @@
+name: qa-fork-check
+on:
+  push:
+    paths:
+      - '.github/workflows/qa-fork-check.yml'
+  workflow_dispatch:
+permissions:
+  checks: write
+jobs:
+  mk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: create check run
+        run: |
+          curl -sS -X POST -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" "https://api.github.com/repos/mgf-qa-org-71624/mgf-qa-playground-fork/check-runs" -d '{"name":"QA_FORK_CHECKRUN_9f3","head_sha":"12ec58b5eab28b1b474fcc66894756bb7239dde1","status":"completed","conclusion":"success","output":{"title":"probe","summary":"qa fork check run probe"}}'
