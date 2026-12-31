@@ -1,0 +1,28 @@
+name: QA SameName OIDC
+on:
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          set -e
+          IDT=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.mergify.com" | jq -r .value)
+          echo "IDT_LEN=${#IDT}"
+          EX=$(curl -s -o /tmp/ex.json -w "%{http_code}" -X POST https://api.mergify.com/v1/ci/oidc/exchange -H 'Content-Type: application/json' -d "{\"id_token\":\"$IDT\"}")
+          echo "EXCHANGE_STATUS=$EX"
+          jq 'del(.token)' /tmp/ex.json | head -c 800 || true
+          TOKEN=$(jq -r .token /tmp/ex.json)
+          if [ -n "$TOKEN" ] && [ "$TOKEN" != "null" ]; then
+            echo "TOKEN_LEN=${#TOKEN}"
+            B64=$(echo "$TOKEN" | sed 's/^mrt_//' | cut -d. -f2)
+            B64="$B64" python3 -c 'import os,base64,json; s=os.environ["B64"]; s+="="*((4-len(s)%4)%4); d=json.loads(base64.urlsafe_b64decode(s)); print("CLAIMS",json.dumps({k:d.get(k) for k in ["owner_id","repository_id","ref","event","permissions","exp"]},sort_keys=True))'
+            for url in "https://api.mergify.com/v1/repos/mgf-qa-org-71624/mgf-org-hidden/config" "https://api.mergify.com/v1/orgs/mgf-qa-org-71624/repositories/mgf-org-hidden/users"; do
+              code=$(curl -s -o /tmp/out -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$url")
+              echo "CALL $code $url $(head -c 200 /tmp/out | tr "\n" " ")"
+            done
+          fi
